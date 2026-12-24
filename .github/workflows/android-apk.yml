@@ -30,9 +30,9 @@ jobs:
           fi
           npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --json > eas-build.json
           BUILD_ID="$(node -e 'const x=JSON.parse(require("node:fs").readFileSync("eas-build.json", "utf8")); const b=Array.isArray(x) ? x.at(-1) : x; if (!b?.id) process.exit(1); process.stdout.write(b.id)')"
-          npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive
-          APK_PATH="$(find . -maxdepth 2 -type f -name '*.apk' -not -path './node_modules/*' -print -quit)"
-          if [ -z "$APK_PATH" ]; then
+          npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive --json > eas-download.json
+          APK_PATH="$(node -e 'const x=JSON.parse(require("node:fs").readFileSync("eas-download.json", "utf8")); if (!x?.path) process.exit(1); process.stdout.write(x.path)')"
+          if [ ! -f "$APK_PATH" ]; then
             echo "EAS finished without a downloadable APK." >&2
             exit 1
           fi
