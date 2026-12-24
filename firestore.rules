@@ -1,0 +1,631 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAs(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function validPreferences(preferences) {
+      return preferences is map
+        && preferences.keys().hasAll(['theme', 'notificationsEnabled'])
+        && preferences.keys().hasOnly(['theme', 'notificationsEnabled'])
+        && preferences.theme in ['system', 'light', 'dark']
+        && preferences.notificationsEnabled is bool;
+    }
+
+    function validProfileFields(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'createdAt',
+          'updatedAt',
+          'preferences'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'createdAt',
+          'updatedAt',
+          'preferences'
+        ])
+        && data.uid == userId
+        && data.email == request.auth.token.email
+        && (data.displayName == null || data.displayName is string)
+        && (data.photoURL == null || data.photoURL is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && validPreferences(data.preferences);
+    }
+
+    function validTaskFields(data, taskId) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'description',
+          'priority',
+          'category',
+          'status',
+          'dueDate',
+          'dueTime',
+          'reminder',
+          'createdAt',
+          'updatedAt',
+          'completedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'description',
+          'priority',
+          'category',
+          'status',
+          'dueDate',
+          'dueTime',
+          'reminder',
+          'createdAt',
+          'updatedAt',
+          'completedAt'
+        ])
+        && data.id == taskId
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 160
+        && data.description is string
+        && data.description.size() <= 3000
+        && data.priority in ['low', 'medium', 'high']
+        && data.category is string
+        && data.category.size() > 0
+        && data.category.size() <= 80
+        && data.status in ['pending', 'completed']
+        && (data.dueDate == null
+          || (data.dueDate is string
+            && data.dueDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (data.dueTime == null
+          || (data.dueTime is string
+            && data.dueTime.matches('^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$')))
+        && (data.dueTime == null || data.dueDate != null)
+        && data.reminder is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (data.completedAt == null || data.completedAt is timestamp)
+        && (data.reminder == false || data.dueDate != null);
+    }
+
+    function validEventFields(data, eventId) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'description',
+          'startDate',
+          'endDate',
+          'startTime',
+          'endTime',
+          'color',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'description',
+          'startDate',
+          'endDate',
+          'startTime',
+          'endTime',
+          'color',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == eventId
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 160
+        && data.description is string
+        && data.description.size() <= 3000
+        && data.startDate is string
+        && data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.endDate is string
+        && data.endDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.endDate >= data.startDate
+        && (data.startTime == null
+          || (data.startTime is string
+            && data.startTime.matches('^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$')))
+        && (data.endTime == null
+          || (data.endTime is string
+            && data.endTime.matches('^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$')))
+        && (data.startDate != data.endDate
+          || data.startTime == null
+          || data.endTime == null
+          || data.endTime >= data.startTime)
+        && data.color in [
+          '#9B87FF',
+          '#6ED6C3',
+          '#F2B866',
+          '#F07178',
+          '#62A8FF'
+        ]
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validNoteFields(data, noteId) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'content',
+          'category',
+          'isPinned',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'content',
+          'category',
+          'isPinned',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == noteId
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 160
+        && data.content is string
+        && data.content.size() <= 20000
+        && data.category is string
+        && data.category.size() > 0
+        && data.category.size() <= 60
+        && data.isPinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validFocusSessionFields(data, sessionId) {
+      return data.keys().hasAll([
+          'id',
+          'type',
+          'duration',
+          'actualDuration',
+          'startedAt',
+          'completedAt',
+          'status',
+          'relatedTaskId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'type',
+          'duration',
+          'actualDuration',
+          'startedAt',
+          'completedAt',
+          'status',
+          'relatedTaskId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == sessionId
+        && data.type in ['focus', 'shortBreak', 'longBreak']
+        && data.duration is int
+        && data.duration >= 60
+        && data.duration <= 14400
+        && data.actualDuration is int
+        && data.actualDuration >= 0
+        && data.actualDuration <= data.duration
+        && data.startedAt is timestamp
+        && (data.completedAt == null || data.completedAt is timestamp)
+        && data.status in ['running', 'paused', 'completed', 'abandoned']
+        && (data.relatedTaskId == null || data.relatedTaskId is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validApplicationFields(data, applicationId) {
+      return data.keys().hasAll([
+          'id',
+          'company',
+          'jobTitle',
+          'country',
+          'city',
+          'employmentType',
+          'jobUrl',
+          'companyUrl',
+          'salary',
+          'currency',
+          'status',
+          'applicationDate',
+          'deadline',
+          'interviewDate',
+          'notes',
+          'resumeReference',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'company',
+          'jobTitle',
+          'country',
+          'city',
+          'employmentType',
+          'jobUrl',
+          'companyUrl',
+          'salary',
+          'currency',
+          'status',
+          'applicationDate',
+          'deadline',
+          'interviewDate',
+          'notes',
+          'resumeReference',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == applicationId
+        && data.company is string
+        && data.company.size() > 0
+        && data.company.size() <= 120
+        && data.jobTitle is string
+        && data.jobTitle.size() > 0
+        && data.jobTitle.size() <= 160
+        && data.country is string
+        && data.country.size() > 0
+        && data.country.size() <= 100
+        && data.city is string
+        && data.city.size() <= 100
+        && data.employmentType is string
+        && data.employmentType.size() <= 60
+        && (data.jobUrl == null || (data.jobUrl is string && data.jobUrl.size() <= 2048))
+        && (data.companyUrl == null || (data.companyUrl is string && data.companyUrl.size() <= 2048))
+        && (data.salary == null || (data.salary is number && data.salary >= 0 && data.salary <= 1000000000))
+        && (data.currency == null || (data.currency is string && data.currency.matches('^[A-Z]{3}$')))
+        && (data.salary == null || data.currency != null)
+        && data.status in [
+          'Interested',
+          'Preparing',
+          'Applied',
+          'Assessment',
+          'Interview',
+          'Offer',
+          'Rejected',
+          'Withdrawn'
+        ]
+        && (data.applicationDate == null
+          || (data.applicationDate is string
+            && data.applicationDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (data.deadline == null
+          || (data.deadline is string
+            && data.deadline.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (data.interviewDate == null
+          || (data.interviewDate is string
+            && data.interviewDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && data.notes is string
+        && data.notes.size() <= 10000
+        && (data.resumeReference == null
+          || (data.resumeReference is string && data.resumeReference.size() <= 2048))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validHabitFrequency(frequency) {
+      return frequency is map
+        && frequency.keys().hasAll(['type', 'weekdays'])
+        && (
+          (frequency.type == 'daily'
+            && frequency.keys().hasOnly(['type', 'weekdays'])
+            && frequency.weekdays is list
+            && frequency.weekdays.size() == 0)
+          || (
+            frequency.type == 'weekdays'
+            && frequency.keys().hasOnly(['type', 'weekdays'])
+            && frequency.weekdays is list
+            && frequency.weekdays.size() > 0
+            && frequency.weekdays.size() <= 7
+            && frequency.weekdays.hasOnly([0, 1, 2, 3, 4, 5, 6])
+          )
+          || (
+            frequency.type == 'custom'
+            && frequency.keys().hasOnly(['type', 'weekdays', 'intervalWeeks'])
+            && frequency.weekdays is list
+            && frequency.weekdays.size() > 0
+            && frequency.weekdays.size() <= 7
+            && frequency.weekdays.hasOnly([0, 1, 2, 3, 4, 5, 6])
+            && frequency.intervalWeeks is int
+            && frequency.intervalWeeks >= 1
+            && frequency.intervalWeeks <= 52
+          )
+        );
+    }
+
+    function validHabitFields(data, habitId) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'description',
+          'icon',
+          'category',
+          'color',
+          'frequency',
+          'target',
+          'reminderTime',
+          'startDate',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'description',
+          'icon',
+          'category',
+          'color',
+          'frequency',
+          'target',
+          'reminderTime',
+          'startDate',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == habitId
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 100
+        && data.description is string
+        && data.description.size() <= 2000
+        && data.icon in [
+          'droplets',
+          'dumbbell',
+          'book-open',
+          'flame',
+          'heart',
+          'moon',
+          'sparkles',
+          'leaf'
+        ]
+        && data.category is string
+        && data.category.size() > 0
+        && data.category.size() <= 60
+        && data.color in [
+          '#9B87FF',
+          '#6ED6C3',
+          '#62A8FF',
+          '#F2B866',
+          '#F07178',
+          '#F59E0B'
+        ]
+        && validHabitFrequency(data.frequency)
+        && (data.target == null
+          || (data.target is int && data.target >= 1 && data.target <= 10000))
+        && (data.reminderTime == null
+          || (data.reminderTime is string
+            && data.reminderTime.matches('^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$')))
+        && data.startDate is string
+        && data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validHabitCompletion(data, completionId) {
+      return data.keys().hasAll(['date', 'completedAt'])
+        && data.keys().hasOnly(['date', 'completedAt', 'value'])
+        && data.date == completionId
+        && data.date is string
+        && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.completedAt is timestamp
+        && (!data.keys().hasAny(['value'])
+          || (data.value is int && data.value > 0 && data.value <= 10000));
+    }
+
+    match /users/{userId} {
+      allow read: if signedInAs(userId);
+
+      allow create: if signedInAs(userId)
+        && validProfileFields(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if signedInAs(userId)
+        && validProfileFields(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if signedInAs(userId);
+
+      match /tasks/{taskId} {
+        allow read: if signedInAs(userId);
+
+        allow create: if signedInAs(userId)
+          && validTaskFields(request.resource.data, taskId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && (
+            (request.resource.data.status == 'pending'
+              && request.resource.data.completedAt == null)
+            || (request.resource.data.status == 'completed'
+              && request.resource.data.completedAt == request.time)
+          );
+
+        allow update: if signedInAs(userId)
+          && validTaskFields(request.resource.data, taskId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && (
+            (
+              request.resource.data.status == resource.data.status
+              && request.resource.data.completedAt == resource.data.completedAt
+            )
+            || (
+              request.resource.data.status == 'completed'
+              && resource.data.status == 'pending'
+              && request.resource.data.completedAt == request.time
+            )
+            || (
+              request.resource.data.status == 'pending'
+              && resource.data.status == 'completed'
+              && request.resource.data.completedAt == null
+            )
+          );
+
+        allow delete: if signedInAs(userId);
+      }
+
+      match /events/{eventId} {
+        allow read: if signedInAs(userId);
+
+        allow create: if signedInAs(userId)
+          && validEventFields(request.resource.data, eventId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if signedInAs(userId)
+          && validEventFields(request.resource.data, eventId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if signedInAs(userId);
+      }
+
+      match /notes/{noteId} {
+        allow read: if signedInAs(userId);
+
+        allow create: if signedInAs(userId)
+          && validNoteFields(request.resource.data, noteId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if signedInAs(userId)
+          && validNoteFields(request.resource.data, noteId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if signedInAs(userId);
+      }
+
+      match /focusSessions/{sessionId} {
+        allow read: if signedInAs(userId);
+
+        allow create: if signedInAs(userId)
+          && validFocusSessionFields(request.resource.data, sessionId)
+          && request.resource.data.status == 'running'
+          && request.resource.data.actualDuration == 0
+          && request.resource.data.completedAt == null
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if signedInAs(userId)
+          && validFocusSessionFields(request.resource.data, sessionId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.type == resource.data.type
+          && request.resource.data.duration == resource.data.duration
+          && request.resource.data.startedAt == resource.data.startedAt
+          && request.resource.data.relatedTaskId == resource.data.relatedTaskId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.actualDuration >= resource.data.actualDuration
+          && (
+            (
+              resource.data.status == 'running'
+              && request.resource.data.status in ['paused', 'completed', 'abandoned']
+            )
+            || (
+              resource.data.status == 'paused'
+              && request.resource.data.status in ['running', 'completed', 'abandoned']
+            )
+          )
+          && (
+            (
+              request.resource.data.status == 'completed'
+              && request.resource.data.completedAt == request.time
+            )
+            || (
+              request.resource.data.status != 'completed'
+              && request.resource.data.completedAt == null
+            )
+          );
+
+        allow delete: if signedInAs(userId);
+      }
+
+      match /applications/{applicationId} {
+        allow read: if signedInAs(userId);
+
+        allow create: if signedInAs(userId)
+          && validApplicationFields(request.resource.data, applicationId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if signedInAs(userId)
+          && validApplicationFields(request.resource.data, applicationId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if signedInAs(userId);
+      }
+
+      match /habits/{habitId} {
+        allow read: if signedInAs(userId);
+
+        allow create: if signedInAs(userId)
+          && validHabitFields(request.resource.data, habitId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if signedInAs(userId)
+          && validHabitFields(request.resource.data, habitId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if signedInAs(userId);
+
+        match /completions/{completionId} {
+          function parentHabit() {
+            return get(/databases/$(database)/documents/users/$(userId)/habits/$(habitId));
+          }
+
+          allow read: if signedInAs(userId);
+
+          allow create: if signedInAs(userId)
+            && parentHabit().data.isActive == true
+            && request.resource.data.date >= parentHabit().data.startDate
+            && request.resource.data.completedAt == request.time
+            && validHabitCompletion(request.resource.data, completionId);
+
+          allow update: if false;
+
+          allow delete: if signedInAs(userId);
+        }
+      }
+
+      match /{collection}/{document=**} {
+        allow read, write: if signedInAs(userId)
+          && collection != 'tasks'
+          && collection != 'events'
+          && collection != 'notes'
+          && collection != 'focusSessions'
+          && collection != 'applications'
+          && collection != 'habits';
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
